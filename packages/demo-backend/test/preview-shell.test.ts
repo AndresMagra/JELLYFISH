@@ -573,8 +573,18 @@ describe('index.html completo y esqueleto del visor', () => {
     expect(wrapped).toMatch(/padding-bottom: env\(safe-area-inset-bottom/);
     expect(wrapped).toMatch(/body \{ margin: 0; font: 14px/);
     expect(wrapped).toContain('img { max-width: 100%; }');
-    expect(wrapped).toContain('[hidden] { display: none !important; }');
+    // El visor real no oculta lo que tiene [hidden] y display propio: el simulador tampoco lo supone.
+    expect(wrapped.replace(renderFragment(OPTS), '')).not.toContain('[hidden]');
     expect(wrapped).toContain(renderFragment(OPTS));
+  });
+
+  it('la página oculta por sí misma lo que lleva [hidden] (aviso de reinicio y aviso emergente)', () => {
+    const html = renderFragment(OPTS);
+    expect(html).toContain('[hidden] { display: none !important; }');
+    // Los dos elementos nacen ocultos y tienen display propio: sin la regla se verían siempre.
+    expect(html).toMatch(/<div id="jf-toast"[^>]*\shidden>/);
+    expect(html).toMatch(/<div id="jf-confirm"[^>]*\shidden>/);
+    expect(html).toMatch(/#jf-confirm \{[^}]*display: flex/);
   });
 });
 

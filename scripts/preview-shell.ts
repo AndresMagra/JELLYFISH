@@ -381,6 +381,9 @@ export const SHELL_CSS = `
         color-scheme: dark;
       }
       html, body { height: 100%; }
+      /* El visor no aplica el [hidden] del navegador a los elementos con display propio: sin esto el aviso de
+         reinicio y el aviso emergente quedan encima de la app desde que abre. */
+      [hidden] { display: none !important; }
       body { margin: 0; overflow: hidden; background: var(--jf-abyss); color: var(--jf-text); font: 600 14px/1.4 var(--jf-sans); -webkit-text-size-adjust: 100%; }
       #jf-ribbon { position: fixed; top: 0; left: 0; right: 0; z-index: 2147483000; box-sizing: border-box; min-height: 30px;
         display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -678,7 +681,6 @@ export function wrapLikeHost(fragment: string): string {
 :root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #fafaf9; color: #1c1917; }
 img { max-width: 100%; }
-[hidden] { display: none !important; }
 </style>
 </head>
 <body>
