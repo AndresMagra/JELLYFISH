@@ -14,6 +14,8 @@ beforeAll(() => {
   dist = mkdtempSync(join(tmpdir(), 'jf-host-'));
   mkdirSync(join(dist, 'js'));
   mkdirSync(join(dist, 'photos'));
+  mkdirSync(join(dist, 'icons'));
+  writeFileSync(join(dist, 'icons/favicon-32.png'), 'png'); // en disco, pero fuera del mapa de publicación
   writeFileSync(join(dist, 'artifact.html'), renderFragment(OPTS));
   writeFileSync(join(dist, 'index.html'), renderIndexHtml(OPTS));
   writeFileSync(join(dist, 'js/a.js'), 'window.a=1');
@@ -72,6 +74,14 @@ async function hostSuite(api: Api): Promise<void> {
     const full = await get(h.origin, '/vista/', 'text/html');
     expect(full.text.startsWith('<!DOCTYPE html>')).toBe(true);
     expect(full.text).not.toContain('<!doctype html>');
+    // …y entrega los íconos que ese documento enlaza; la página publicada (modo host) no los tiene.
+    const icon = await get(h.origin, '/vista/icons/favicon-32.png');
+    expect(icon.status).toBe(200);
+    expect(icon.type).toBe('image/png');
+    expect((await get(h.origin, '/x/y/z/icons/favicon-32.png')).status).toBe(404);
+    // Solo los íconos: nada más de la carpeta, ni salirse de ella.
+    expect((await get(h.origin, '/vista/secret.txt')).status).toBe(404);
+    expect((await get(h.origin, '/vista/icons/..%2fsecret.txt')).status).toBe(404);
     // Archivos adjuntos: solo los del mapa de publicación, bajo la carpeta de su ruta.
     expect((await get(h.origin, '/x/y/z/js/a.js')).status).toBe(200);
     expect((await get(h.origin, '/x/y/z/js/a.js')).type).toMatch(/javascript/);
@@ -173,7 +183,15 @@ describe('alojamiento de prueba estricto', () => {
     const mutants: [string, Parameters<typeof loadMutant>[1]][] = [
       [
         'sirve archivos que no están en el mapa de publicación',
-        [['if (allowed.has(rel)) {', 'if (true) {']],
+        [["if (allowed.has(rel) || (m.mode === 'index' && indexOwn.has(rel))) {", 'if (true) {']],
+      ],
+      [
+        'la página publicada también sirve los íconos del documento completo',
+        [["(m.mode === 'index' && indexOwn.has(rel))", 'indexOwn.has(rel)']],
+      ],
+      [
+        'los íconos dejan salirse de su carpeta',
+        [['indexOwn.has(rel)', "rel.startsWith('icons/')"]],
       ],
       [
         'devuelve la página para cualquier ruta',

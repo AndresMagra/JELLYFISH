@@ -11,7 +11,7 @@
  *    externo para imágenes, fetch, XHR, WebSocket ni estilos.
  *  - Anota cada petición, para que las pruebas puedan afirmar qué se pidió (y que nada salió a otro origen).
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join, resolve } from 'node:path';
@@ -73,7 +73,15 @@ export const MOUNTS: Mount[] = [
     expected404: ['/artifact/js/', '/artifact/jf-probe.json'],
   },
   // El index.html completo (sin envolver), por si se aloja en otro lado.
-  { name: 'index-completo', page: '/vista/', filesDir: '/vista/', mode: 'index' },
+  // En una pantalla interna (/vista/product/…) el navegador vuelve a resolver el ícono de pestaña, que es
+  // relativo, contra esa dirección; un alojamiento real también daría 404 ahí. Solo afecta al ícono.
+  {
+    name: 'index-completo',
+    page: '/vista/',
+    filesDir: '/vista/',
+    mode: 'index',
+    expected404: ['/vista/product/icons/'],
+  },
 ];
 
 const TYPES: Record<string, string> = {
@@ -144,6 +152,13 @@ export async function startHost(options: HostOptions): Promise<Host> {
   const dist = resolve(options.dist);
   const mounts = options.mounts ?? MOUNTS;
   const allowed = publishedPaths(dist);
+  // El index.html completo enlaza sus propios íconos (icons/…). No van en el mapa de publicación, pero un
+  // alojamiento que sirve la carpeta entera sí los entrega; el fragmento publicado no los usa.
+  const indexOwn = new Set(
+    existsSync(join(dist, 'icons'))
+      ? readdirSync(join(dist, 'icons')).map((f) => `icons/${f}`)
+      : [],
+  );
   const fallback = new Set(options.fallback ?? []);
   const csp = options.csp === undefined ? HOST_CSP : options.csp;
   const requests: LoggedRequest[] = [];
@@ -196,7 +211,7 @@ export async function startHost(options: HostOptions): Promise<Host> {
     for (const m of [...mounts].sort((a, b) => b.filesDir.length - a.filesDir.length)) {
       if (!path.startsWith(m.filesDir)) continue;
       const rel = path.slice(m.filesDir.length);
-      if (allowed.has(rel)) {
+      if (allowed.has(rel) || (m.mode === 'index' && indexOwn.has(rel))) {
         const file = join(dist, rel);
         if (existsSync(file) && statSync(file).isFile()) {
           return send(200, TYPES[extname(file)] ?? 'application/octet-stream', readFileSync(file));
